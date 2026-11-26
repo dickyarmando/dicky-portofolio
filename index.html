@@ -16,7 +16,6 @@
       background-color: #f8fafc;
       color: #0f172a;
     }
-    /* Custom scrollbar for clean enterprise look */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -35,7 +34,7 @@
 </head>
 <body class="antialiased selection:bg-amber-100 selection:text-amber-900">
 
-  <!-- Toast / Message Box Container (Replaces alert) -->
+  <!-- Toast / Message Box Container -->
   <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none"></div>
 
   <!-- Main App Shell -->
@@ -102,7 +101,6 @@
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div class="min-w-0">
-              <!-- Breadcrumb Indicator -->
               <div id="page-breadcrumb" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600 mb-0.5">
                 <span>Executive Dashboard</span>
                 <span class="text-slate-300">/</span>
@@ -206,27 +204,27 @@
 
   <script>
     // =========================================================================
-    // 1. STATE & DATA INITIALIZATION (BRD ENTITY STRUCTURE)
+    // 1. STATE & DATA INITIALIZATION (BRD & PRD ENTITY STRUCTURE)
     // =========================================================================
     const state = {
-      currentRole: 'Owner', // 'Owner' | 'Super Admin' | 'Admin' | 'Client'
-      activeClientId: 'CL-001', // Simulated logged-in Client when Role === 'Client'
+      currentRole: 'Owner',
+      activeClientId: 'CL-001',
       activeMenu: 'dashboard',
       activeSubMenu: 'overview',
       expandedMenus: {
         dashboard: true,
         sr: true,
-        sj: false,
+        sj: true,
         tb: false,
         finance: false,
-        master: true
+        master: false
       },
-      dashboardPeriod: 'Monthly', // 'Daily' | 'Weekly' | 'Monthly' | 'Yearly'
-      dashboardBranchFilter: 'ALL', // 'ALL' | 'CAB-01' | 'CAB-02' | 'CAB-03'
+      dashboardPeriod: 'Monthly',
+      dashboardBranchFilter: 'ALL',
       srStatusFilter: 'All',
       searchQuery: '',
 
-      // 1. Master Company (Profil Perusahaan User)
+      // 1. Master Company
       company: {
         company_id: 'CMP-001',
         nama_perusahaan: 'PT LogiTrack Transindo Utama',
@@ -237,14 +235,14 @@
         direktur: 'Hendra Wijaya'
       },
 
-      // 4. Master Cabang (3 Cabang dari 1 Perusahaan)
+      // 4. Master Cabang (3 Cabang)
       branches: [
         { cabang_id: 'CAB-01', kode_cabang: 'JKT', nama_cabang: 'Cabang Jakarta (Head Office)', kota: 'Jakarta', kepala_cabang: 'Bambang Sutrisno', telepon: '021-5088-9901', status: 'Aktif' },
         { cabang_id: 'CAB-02', kode_cabang: 'SBY', nama_cabang: 'Cabang Surabaya (Jawa Timur)', kota: 'Surabaya', kepala_cabang: 'Wahyu Nugroho', telepon: '031-8490-2210', status: 'Aktif' },
         { cabang_id: 'CAB-03', kode_cabang: 'SMG', nama_cabang: 'Cabang Semarang (Jawa Tengah)', kota: 'Semarang', kepala_cabang: 'Rizky Hidayat', telepon: '024-7650-4412', status: 'Aktif' }
       ],
 
-      // 5. Master User (Super Admin & Admin)
+      // 5. Master User
       users: [
         { user_id: 'USR-001', nama_user: 'Hendra Wijaya', email: 'owner@logitrack.co.id', role: 'Owner', cabang_id: 'ALL', status: 'Aktif' },
         { user_id: 'USR-002', nama_user: 'Surya Pratama', email: 'superadmin@logitrack.co.id', role: 'Super Admin', cabang_id: 'ALL', status: 'Aktif' },
@@ -253,21 +251,21 @@
         { user_id: 'USR-005', nama_user: 'Fajar Ramadhan', email: 'admin.smg@logitrack.co.id', role: 'Admin', cabang_id: 'CAB-03', status: 'Aktif' }
       ],
 
-      // 2. Master Data Client & Saldo Deposit
+      // 2. Master Client
       clients: [
         { client_id: 'CL-001', cabang_id: 'CAB-01', nama_client: 'PT Sumber Makmur Jaya', pic: 'Rina Marlina', telepon: '021-5551234', alamat: 'Cikarang, Bekasi', saldo_deposit: 45000000 },
         { client_id: 'CL-002', cabang_id: 'CAB-03', nama_client: 'CV Logam Nusantara', pic: 'Hendra Gunawan', telepon: '021-5559876', alamat: 'Cilegon, Banten', saldo_deposit: 28500000 },
         { client_id: 'CL-003', cabang_id: 'CAB-02', nama_client: 'PT Agro Pangan Sejahtera', pic: 'Dewi Lestari', telepon: '031-7782311', alamat: 'Rungkut, Surabaya', saldo_deposit: 12000000 }
       ],
 
-      // 3. Master Data Vendor Ekspedisi
+      // 3. Master Ekspedisi
       expeditions: [
         { ekspedisi_id: 'EKS-01', nama_ekspedisi: 'PT Trans Nusantara Cargo', pic: 'Anton Wijaya', telepon: '021-8890-1122', wilayah: 'Jawa & Sumatera', status: 'Aktif' },
         { ekspedisi_id: 'EKS-02', nama_ekspedisi: 'CV Lintas Jawa Ekspres', pic: 'Heri Susanto', telepon: '024-7712-3344', wilayah: 'Jawa Tengah & DIY', status: 'Aktif' },
         { ekspedisi_id: 'EKS-03', nama_ekspedisi: 'PT Samudra Darat Logistik', pic: 'Rudi Hartono', telepon: '031-9901-5566', wilayah: 'Jawa Timur & Bali', status: 'Aktif' }
       ],
 
-      // Master Data Mobil & Statistik Periode (Terkait Cabang)
+      // Master Data Mobil
       vehicles: [
         {
           mobil_id: 'MB-001',
@@ -356,6 +354,7 @@
       ],
 
       // 2. Surat Jalan (SJ) & 3. Uang Jalan (UJ)
+      // Berat Muat = Berat Setelah Muat - Berat Mobil
       suratJalans: [
         {
           sj_id: 'SJ-2026-001',
@@ -364,9 +363,11 @@
           mobil_id: 'MB-002',
           sopir_id: 'SP-002',
           tanggal_muat_akt: '2026-11-18',
+          berat_mobil: 8500,
+          berat_setelah_muat: 27000,
           berat_muat_akt: 18500,
           uj_id: 'UJ-2026-001',
-          uang_jalan: 5200000,
+          uang_jalan: 3000000,
           status: 'Delivered',
           riwayat_sopir: []
         },
@@ -377,9 +378,11 @@
           mobil_id: 'MB-001',
           sopir_id: 'SP-001',
           tanggal_muat_akt: '2026-11-19',
+          berat_mobil: 9200,
+          berat_setelah_muat: 28700,
           berat_muat_akt: 19500,
           uj_id: 'UJ-2026-002',
-          uang_jalan: 4750000,
+          uang_jalan: 3500000,
           status: 'In Transit',
           riwayat_sopir: [
             {
@@ -404,7 +407,7 @@
         }
       ],
 
-      // 5. Sales Invoice (SI) — Piutang Client
+      // 5. Sales Invoice (SI)
       salesInvoices: [
         {
           si_id: 'SI-2026-001',
@@ -430,23 +433,35 @@
         }
       ],
 
-      // 6. Purchase Invoice (PI) — Hutang ke Ekspedisi
+      // 6. Purchase Invoice (PI)
+      // Total Tagihan Vendor = Berat Muat x Harga Ekspedisi per Kg
+      // Sisa Hutang Ekspedisi = Total Tagihan Vendor - Potong Uang Jalan
       purchaseInvoices: [
         {
           pi_id: 'PI-2026-001',
           sj_id: 'SJ-2026-001',
+          uj_id: 'UJ-2026-001',
           ekspedisi_id: 'EKS-01',
           tanggal_pi: '2026-11-18',
-          hutang_ekspedisi: 11200000,
+          berat_muat_akt: 18500,
+          harga_ekspedisi_per_kg: 540,
+          total_tagihan_vendor: 9990000,
+          potong_uang_jalan: 3000000,
+          hutang_ekspedisi: 6990000,
           tb_verified: true,
           status: 'Ready to Pay (Unpaid)'
         },
         {
           pi_id: 'PI-2026-002',
           sj_id: 'SJ-2026-002',
+          uj_id: 'UJ-2026-002',
           ekspedisi_id: 'EKS-02',
           tanggal_pi: '2026-11-19',
-          hutang_ekspedisi: 9800000,
+          berat_muat_akt: 19500,
+          harga_ekspedisi_per_kg: 500,
+          total_tagihan_vendor: 9750000,
+          potong_uang_jalan: 3500000,
+          hutang_ekspedisi: 6250000,
           tb_verified: false,
           status: 'Pending TB'
         }
@@ -496,7 +511,7 @@
     let chartInstances = {};
 
     // =========================================================================
-    // 2. HELPER & FORMATTING UTILITIES
+    // 2. HELPER & FORMATTING UTILITIES (THOUSAND SEPARATOR DOTS)
     // =========================================================================
     function formatIDR(amount) {
       return new Intl.NumberFormat('id-ID', {
@@ -508,6 +523,23 @@
 
     function formatNumber(num) {
       return new Intl.NumberFormat('id-ID').format(num || 0);
+    }
+
+    function parseFormattedNumber(val) {
+      if (typeof val === 'number') return val;
+      if (!val) return 0;
+      const cleaned = String(val).replace(/\./g, '').replace(/,/g, '.').replace(/[^\d.-]/g, '');
+      return parseFloat(cleaned) || 0;
+    }
+
+    function formatThousandInput(el) {
+      if (!el) return;
+      const rawDigits = String(el.value).replace(/\D/g, '');
+      if (rawDigits === '') {
+        el.value = '';
+        return;
+      }
+      el.value = new Intl.NumberFormat('id-ID').format(parseInt(rawDigits, 10));
     }
 
     function getClientName(clientId) {
@@ -645,7 +677,7 @@
       }
 
       let rows = [];
-      let fileName = `LogiTrack_${exportKey}_2026-11-20.xlsx`;
+      let fileName = `LogiTrack_${exportKey}_2026-11-26.xlsx`;
       let sheetName = 'Data';
       const p = state.dashboardPeriod;
       const bFilter = state.dashboardBranchFilter;
@@ -710,6 +742,8 @@
           'Sopir Aktif': getDriverName(sj.sopir_id),
           'Jumlah Pergantian Sopir': sj.riwayat_sopir.length,
           'Tanggal Muat Aktual': sj.tanggal_muat_akt,
+          'Berat Mobil (Kg)': sj.berat_mobil,
+          'Berat Setelah Muat (Kg)': sj.berat_setelah_muat,
           'Berat Muat Aktual (Kg)': sj.berat_muat_akt,
           'Kode Uang Jalan': sj.uj_id,
           'Nominal Uang Jalan (IDR)': sj.uang_jalan,
@@ -753,10 +787,15 @@
         rows = list.map(pi => ({
           'Kode PI': pi.pi_id,
           'Ref SJ': pi.sj_id,
+          'Ref UJ': pi.uj_id || '-',
           'Tanggal PI': pi.tanggal_pi,
           'Vendor Ekspedisi': getExpeditionName(pi.ekspedisi_id),
+          'Berat Muat (Kg)': pi.berat_muat_akt || 0,
+          'Harga Ekspedisi / Kg (IDR)': pi.harga_ekspedisi_per_kg || 0,
+          'Total Tagihan Vendor (IDR)': pi.total_tagihan_vendor,
+          'Potong Uang Jalan (IDR)': pi.potong_uang_jalan,
+          'Total Sisa Hutang Vendor (IDR)': pi.hutang_ekspedisi,
           'Status Verifikasi TB': pi.tb_verified ? 'TB Terverifikasi' : 'Menunggu TB',
-          'Hutang Ekspedisi (IDR)': pi.hutang_ekspedisi,
           'Status Pembayaran': pi.status
         }));
       } else if (exportKey === 'finance_deposit') {
@@ -966,7 +1005,6 @@
         }
       }
 
-      // Close mobile sidebar after click
       const sidebar = document.getElementById('sidebar');
       const backdrop = document.getElementById('sidebar-backdrop');
       if (window.innerWidth < 1024 && !sidebar.classList.contains('-translate-x-full')) {
@@ -991,14 +1029,13 @@
       if (role === 'Owner' || role === 'Super Admin') {
         navigateTo('dashboard', 'overview');
       } else if (role === 'Admin') {
-        navigateTo('sr', 'list');
+        navigateTo('sj', 'create');
       } else {
         navigateTo('sr', 'create');
       }
     }
 
     function renderNavigation() {
-      // Update topbar role switcher button states
       ['Owner', 'Super Admin', 'Admin', 'Client'].forEach(r => {
         const btn = document.getElementById(`role-btn-${r}`);
         if (btn) {
@@ -1053,7 +1090,6 @@
         `;
       }).join('');
 
-      // Render Breadcrumb & Topbar Subnavigation Bar
       const currentMenu = navigationTree.find(m => m.id === state.activeMenu) || navigationTree[0];
       const currentValidSubs = currentMenu.subItems.filter(s => !(state.currentRole === 'Client' && s.hideForClient));
       const currentSub = currentValidSubs.find(s => s.id === state.activeSubMenu) || currentValidSubs[0];
@@ -1081,7 +1117,7 @@
             `;
           }).join('')}
         </div>
-        <span class="text-[11px] text-slate-400 hidden sm:inline">LogiTrack ERP v1.0</span>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">LogiTrack ERP v1.3</span>
       `;
     }
 
@@ -1099,7 +1135,6 @@
     }
 
     function renderExecutiveDashboard() {
-      // RBAC Guard: Hanya Owner dan Super Admin yang boleh melihat Executive Report Dashboard
       if (!canViewExecutiveDashboard()) {
         document.getElementById('page-title').textContent = 'Akses Dibatasi — Executive Dashboard';
         return `
@@ -1147,14 +1182,12 @@
         .reduce((sum, pi) => sum + pi.hutang_ekspedisi, 0);
 
       return `
-        <!-- Filter Cabang (3 Cabang) & Periode Waktu (Daily, Weekly, Monthly, Yearly) -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div>
             <span class="text-xs font-bold text-amber-600 uppercase tracking-wider">Konsolidasi Laporan 3 Cabang &amp; Periode</span>
             <p class="text-xs text-slate-500">Menampilkan laporan <b>${getBranchName(bFilter)}</b> • Periode <b>${p}</b></p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
-            <!-- Branch Filter -->
             <div class="flex items-center gap-2">
               <label class="text-xs font-bold text-slate-500">Cabang:</label>
               <select onchange="setDashboardBranchFilter(this.value)" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500">
@@ -1165,7 +1198,6 @@
               </select>
             </div>
 
-            <!-- Period Filter -->
             <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               ${['Daily', 'Weekly', 'Monthly', 'Yearly'].map(period => `
                 <button onclick="setDashboardPeriod('${period}')"
@@ -1179,7 +1211,6 @@
           </div>
         </div>
 
-        <!-- KPI Summary Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
             <span class="text-xs font-bold text-slate-400 uppercase">Pengiriman (${p})</span>
@@ -1197,13 +1228,12 @@
             <p class="text-xs text-slate-500 mt-1">Tagihan Sales Invoice Belum Lunas</p>
           </div>
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-            <span class="text-xs font-bold text-slate-400 uppercase">Hutang Ekspedisi (AP)</span>
+            <span class="text-xs font-bold text-slate-400 uppercase">Sisa Hutang Ekspedisi (AP)</span>
             <p class="text-xl font-extrabold text-rose-600 mt-1">${formatIDR(totalHutang)}</p>
-            <p class="text-xs text-slate-500 mt-1">Kewajiban Purchase Invoice (PI)</p>
+            <p class="text-xs text-slate-500 mt-1">Tagihan PI Setelah Potong Uang Jalan</p>
           </div>
         </div>
 
-        <!-- Charts Row: Bar Chart & Pie Chart -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
             <h3 class="font-bold text-slate-900 text-base">Performa Pengiriman &amp; Tonase per Mobil (${p})</h3>
@@ -1222,7 +1252,6 @@
           </div>
         </div>
 
-        <!-- Detailed Owner Tables: Monitoring Mobil & Deposit/Piutang/Hutang -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div>
             <p class="text-xs font-extrabold text-slate-900">Filter Pencarian &amp; Ekspor Laporan Excel (.xlsx)</p>
@@ -1393,7 +1422,7 @@
 
     function calculateSrTotalCost() {
       const berat = parseFloat(document.getElementById('sr-berat')?.value) || 0;
-      const harga = parseFloat(document.getElementById('sr-harga')?.value) || 0;
+      const harga = parseFormattedNumber(document.getElementById('sr-harga')?.value);
       const total = berat * harga;
       const displayEl = document.getElementById('sr-total-display');
       if (displayEl) {
@@ -1408,7 +1437,7 @@
       const cabangId = document.getElementById('sr-cabang').value;
       const tanggalMuat = document.getElementById('sr-tanggal').value;
       const beratEst = parseFloat(document.getElementById('sr-berat').value);
-      const hargaPerKg = parseFloat(document.getElementById('sr-harga').value);
+      const hargaPerKg = parseFormattedNumber(document.getElementById('sr-harga').value);
       const asal = document.getElementById('sr-asal').value.trim();
       const tujuan = document.getElementById('sr-tujuan').value.trim();
       const nominal = beratEst * hargaPerKg;
@@ -1430,7 +1459,6 @@
         return;
       }
 
-      // Potong saldo deposit otomatis
       client.saldo_deposit -= nominal;
       const newSrId = `SR-2026-${String(state.salesRequests.length + 1).padStart(3, '0')}`;
 
@@ -1449,7 +1477,7 @@
 
       state.depositLogs.unshift({
         id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-        tanggal: '2026-11-19 21:55',
+        tanggal: '2026-11-26 17:27',
         client_id: clientId,
         tipe: 'Pemotongan SR',
         referensi: newSrId,
@@ -1506,7 +1534,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Muat *</label>
-                  <input type="date" id="sr-tanggal" value="2026-11-21" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input type="date" id="sr-tanggal" value="2026-11-27" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Berat Muat (Kg) *</label>
@@ -1514,7 +1542,7 @@
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Harga / Kg (IDR) *</label>
-                  <input type="number" id="sr-harga" oninput="calculateSrTotalCost()" min="50" step="25" value="700" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input type="text" inputmode="numeric" id="sr-harga" oninput="formatThousandInput(this); calculateSrTotalCost()" value="1.000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
               </div>
 
@@ -1523,7 +1551,7 @@
                   <p class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Kalkulasi Total Biaya Penagihan Client</p>
                   <p class="text-xs text-slate-400">Berat Muatan × Harga per Kg (Otomatis Potong Deposit)</p>
                 </div>
-                <p id="sr-total-display" class="text-xl font-extrabold text-amber-400">${formatIDR(15000 * 700)}</p>
+                <p id="sr-total-display" class="text-xl font-extrabold text-amber-400">${formatIDR(15000 * 1000)}</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1620,8 +1648,87 @@
     }
 
     // =========================================================================
-    // 6. MODULE 3: SURAT JALAN (SJ) & UANG JALAN (UJ) + GANTI SOPIR
+    // 6. MODULE 3: SURAT JALAN (SJ) & UANG JALAN (UJ) + PI HARGA EKSPEDISI
     // =========================================================================
+    function calculateSjBeratMuat() {
+      const beratMobil = parseFloat(document.getElementById('sj-berat-mobil')?.value) || 0;
+      const beratSetelahMuat = parseFloat(document.getElementById('sj-berat-setelah-muat')?.value) || 0;
+      const beratMuat = beratSetelahMuat - beratMobil;
+
+      const inputBeratMuat = document.getElementById('sj-berat-akt');
+      const formulaBadge = document.getElementById('sj-berat-formula-info');
+
+      if (inputBeratMuat) {
+        inputBeratMuat.value = beratMuat;
+        inputBeratMuat.className = beratMuat > 0
+          ? 'w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-sm font-extrabold text-emerald-800 focus:outline-none'
+          : 'w-full rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-extrabold text-rose-700 focus:outline-none';
+      }
+
+      if (formulaBadge) {
+        formulaBadge.innerHTML = beratMuat > 0
+          ? `Rumus Otomatis: <b>${formatNumber(beratSetelahMuat)} Kg</b> (Setelah Muat) − <b>${formatNumber(beratMobil)} Kg</b> (Berat Mobil) = <b class="text-amber-400">${formatNumber(beratMuat)} Kg</b>`
+          : `<span class="text-rose-400 font-bold">Peringatan: Berat Setelah Muat harus lebih besar daripada Berat Mobil!</span>`;
+      }
+
+      // Perbarui juga kalkulasi tagihan & sisa hutang vendor setiap kali berat muat berubah
+      calculatePiSisaHutang();
+
+      return beratMuat;
+    }
+
+    function calculatePiSisaHutang() {
+      const beratMobil = parseFloat(document.getElementById('sj-berat-mobil')?.value) || 0;
+      const beratSetelahMuat = parseFloat(document.getElementById('sj-berat-setelah-muat')?.value) || 0;
+      const beratMuat = Math.max(0, beratSetelahMuat - beratMobil);
+
+      const hargaEkspedisi = parseFormattedNumber(document.getElementById('sj-harga-ekspedisi')?.value);
+      const tagihanVendor = beratMuat * hargaEkspedisi;
+      const uangJalan = parseFormattedNumber(document.getElementById('sj-uang-jalan')?.value);
+      const sisaHutang = tagihanVendor - uangJalan;
+
+      const tagihanInput = document.getElementById('sj-biaya-vendor');
+      const sisaInput = document.getElementById('sj-sisa-hutang-vendor');
+      const formulaInfo = document.getElementById('sj-pi-formula-info');
+
+      if (tagihanInput) {
+        tagihanInput.value = formatNumber(tagihanVendor);
+      }
+
+      if (sisaInput) {
+        sisaInput.value = formatNumber(sisaHutang);
+        sisaInput.className = sisaHutang >= 0
+          ? 'w-full rounded-xl border border-purple-300 bg-purple-50 px-3.5 py-2.5 text-sm font-extrabold text-purple-900 focus:outline-none'
+          : 'w-full rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-extrabold text-rose-700 focus:outline-none';
+      }
+
+      if (formulaInfo) {
+        formulaInfo.innerHTML = sisaHutang >= 0
+          ? `Tagihan Vendor: <b>${formatNumber(beratMuat)} Kg</b> × <b>${formatIDR(hargaEkspedisi)}/Kg</b> = <b>${formatIDR(tagihanVendor)}</b> &nbsp;|&nbsp; Dikurangi Uang Jalan <b>${formatIDR(uangJalan)}</b> = <b class="text-amber-400">Total Sisa Hutang ${formatIDR(sisaHutang)}</b>`
+          : `<span class="text-rose-400 font-bold">Peringatan: Total Tagihan Vendor (${formatIDR(tagihanVendor)}) tidak boleh lebih kecil daripada Uang Jalan (${formatIDR(uangJalan)})!</span>`;
+      }
+
+      return sisaHutang;
+    }
+
+    function onSelectSrForSj() {
+      const srSelect = document.getElementById('sj-sr-id');
+      if (!srSelect) return;
+      const sr = state.salesRequests.find(item => item.sr_id === srSelect.value);
+      if (!sr) return;
+
+      const tglInput = document.getElementById('sj-tgl-muat');
+      const beratMobilInput = document.getElementById('sj-berat-mobil');
+      const beratSetelahMuatInput = document.getElementById('sj-berat-setelah-muat');
+
+      if (tglInput) tglInput.value = sr.tanggal_muat;
+      const beratMobil = parseFloat(beratMobilInput?.value) || 8500;
+      if (beratSetelahMuatInput) {
+        beratSetelahMuatInput.value = beratMobil + sr.berat_muat_est;
+      }
+      calculateSjBeratMuat();
+    }
+
     function submitSuratJalan(e) {
       e.preventDefault();
       const srId = document.getElementById('sj-sr-id').value;
@@ -1629,9 +1736,31 @@
       const mobilId = document.getElementById('sj-mobil').value;
       const sopirId = document.getElementById('sj-sopir').value;
       const tglMuat = document.getElementById('sj-tgl-muat').value;
-      const beratAkt = parseFloat(document.getElementById('sj-berat-akt').value);
-      const uangJalan = parseFloat(document.getElementById('sj-uang-jalan').value);
-      const biayaVendor = parseFloat(document.getElementById('sj-biaya-vendor').value);
+      const beratMobil = parseFloat(document.getElementById('sj-berat-mobil').value);
+      const beratSetelahMuat = parseFloat(document.getElementById('sj-berat-setelah-muat').value);
+      const beratAkt = beratSetelahMuat - beratMobil;
+      const hargaEkspedisi = parseFormattedNumber(document.getElementById('sj-harga-ekspedisi').value);
+      const tagihanVendor = beratAkt * hargaEkspedisi;
+      const uangJalan = parseFormattedNumber(document.getElementById('sj-uang-jalan').value);
+      const sisaHutangVendor = tagihanVendor - uangJalan;
+
+      if (isNaN(beratMobil) || isNaN(beratSetelahMuat) || beratMobil < 0 || beratSetelahMuat <= beratMobil) {
+        showToast(
+          'Validasi Timbangan Gagal',
+          'Berat Setelah Muat wajib lebih besar dari Berat Mobil agar Berat Muat bernilai positif.',
+          'error'
+        );
+        return;
+      }
+
+      if (hargaEkspedisi <= 0 || tagihanVendor <= 0 || sisaHutangVendor < 0) {
+        showToast(
+          'Validasi Tagihan Vendor Gagal',
+          'Harga Ekspedisi/Kg harus lebih dari 0 dan Total Tagihan Vendor (Berat Muat × Harga Ekspedisi) harus ≥ Uang Jalan.',
+          'error'
+        );
+        return;
+      }
 
       const sr = state.salesRequests.find(item => item.sr_id === srId);
       if (!sr) return;
@@ -1648,6 +1777,8 @@
         mobil_id: mobilId,
         sopir_id: sopirId,
         tanggal_muat_akt: tglMuat,
+        berat_mobil: beratMobil,
+        berat_setelah_muat: beratSetelahMuat,
         berat_muat_akt: beratAkt,
         uj_id: newUjId,
         uang_jalan: uangJalan,
@@ -1655,13 +1786,17 @@
         riwayat_sopir: []
       });
 
-      // Otomatis catat Purchase Invoice (PI) sebagai hutang ekspedisi (dibayar setelah TB)
       state.purchaseInvoices.unshift({
         pi_id: newPiId,
         sj_id: newSjId,
+        uj_id: newUjId,
         ekspedisi_id: ekspId,
         tanggal_pi: tglMuat,
-        hutang_ekspedisi: biayaVendor,
+        berat_muat_akt: beratAkt,
+        harga_ekspedisi_per_kg: hargaEkspedisi,
+        total_tagihan_vendor: tagihanVendor,
+        potong_uang_jalan: uangJalan,
+        hutang_ekspedisi: sisaHutangVendor,
         tb_verified: false,
         status: 'Pending TB'
       });
@@ -1673,8 +1808,8 @@
       if (d) d.status = 'Bertugas';
 
       showToast(
-        `Surat Jalan ${newSjId} & ${newUjId} Terbit`,
-        `Armada ditugaskan & Purchase Invoice ${newPiId} (${formatIDR(biayaVendor)}) tercatat sebagai Hutang Ekspedisi.`,
+        `Surat Jalan ${newSjId} & ${newPiId} Terbit`,
+        `Tagihan Vendor ${formatIDR(tagihanVendor)} (${formatNumber(beratAkt)} Kg × ${formatIDR(hargaEkspedisi)}) − Uang Jalan ${formatIDR(uangJalan)} = Sisa Hutang ${formatIDR(sisaHutangVendor)}.`,
         'success'
       );
       navigateTo('sj', 'list');
@@ -1717,7 +1852,6 @@
       const oldDriverLabel = getDriverName(sj.sopir_id);
       const newDriverLabel = getDriverName(newDriverId);
 
-      // Update status sopir lama & baru
       const oldD = state.drivers.find(d => d.sopir_id === sj.sopir_id);
       if (oldD) oldD.status = 'Tersedia';
       const newD = state.drivers.find(d => d.sopir_id === newDriverId);
@@ -1726,7 +1860,7 @@
       sj.riwayat_sopir.unshift({
         old_sopir: oldDriverLabel,
         new_sopir: newDriverLabel,
-        timestamp: '2026-11-19 21:58 WIB',
+        timestamp: '2026-11-26 17:27 WIB',
         reason: reason,
         updated_by: state.currentRole
       });
@@ -1789,20 +1923,28 @@
         }
 
         const firstSr = pendingSrs[0];
+        const defaultBeratMobil = 8500;
+        const defaultBeratSetelahMuat = defaultBeratMobil + firstSr.berat_muat_est;
+        const defaultBeratMuat = defaultBeratSetelahMuat - defaultBeratMobil;
+        const defaultHargaEkspedisi = 500;
+        const defaultTagihanVendor = defaultBeratMuat * defaultHargaEkspedisi;
+        const defaultUangJalan = 2500000;
+        const defaultSisaHutang = defaultTagihanVendor - defaultUangJalan;
+
         return `
           <div class="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs">
             <div class="pb-5 mb-6 border-b border-slate-100">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Dokumen 2 &amp; 3 • Surat Jalan (SJ) + Uang Jalan (UJ)</span>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600">Dokumen 2 &amp; 3 • Surat Jalan (SJ) + Uang Jalan (UJ) + Purchase Invoice (PI)</span>
               <h2 class="text-xl font-extrabold text-slate-900">Terbitkan Surat Jalan &amp; Uang Jalan Sopir</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Uang Jalan sudah mencakup biaya operasional &amp; BBM. Sekaligus mencatat Purchase Invoice (PI) ke Ekspedisi.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Tagihan Vendor dihitung otomatis dari <b>Berat Muat × Harga Ekspedisi / Kg</b>, lalu dikurangi <b>Uang Jalan</b>.</p>
             </div>
 
             <form onsubmit="submitSuratJalan(event)" class="space-y-4">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Referensi Sales Request (SR) *</label>
-                  <select id="sj-sr-id" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    ${pendingSrs.map(sr => `<option value="${sr.sr_id}">${sr.sr_id} — ${getClientName(sr.client_id)} (${formatNumber(sr.berat_muat_est)} Kg)</option>`).join('')}
+                  <select id="sj-sr-id" onchange="onSelectSrForSj()" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    ${pendingSrs.map(sr => `<option value="${sr.sr_id}">${sr.sr_id} — ${getClientName(sr.client_id)} (Est: ${formatNumber(sr.berat_muat_est)} Kg)</option>`).join('')}
                   </select>
                 </div>
                 <div>
@@ -1828,25 +1970,69 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Muat Aktual *</label>
-                  <input type="date" id="sj-tgl-muat" value="${firstSr.tanggal_muat}" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Muat Aktual *</label>
+                <input type="date" id="sj-tgl-muat" value="${firstSr.tanggal_muat}" required class="w-full sm:w-1/2 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+
+              <!-- Seksi Penimbangan: Berat Mobil, Berat Setelah Muat, dan Berat Muat Otomatis -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Data Penimbangan Muatan (Kg)</span>
+                  <span class="text-[11px] font-semibold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">Berat Muat = Berat Setelah Muat − Berat Mobil</span>
                 </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Berat Muat Aktual (Kg) *</label>
-                  <input type="number" id="sj-berat-akt" value="${firstSr.berat_muat_est}" min="1" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">1. Berat Mobil (Kg) *</label>
+                    <input type="number" id="sj-berat-mobil" oninput="calculateSjBeratMuat()" value="${defaultBeratMobil}" min="0" step="10" required placeholder="Berat kosong truk" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">2. Berat Setelah Muat (Kg) *</label>
+                    <input type="number" id="sj-berat-setelah-muat" oninput="calculateSjBeratMuat()" value="${defaultBeratSetelahMuat}" min="1" step="10" required placeholder="Berat truk + muatan" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1">Berat Muat (Otomatis Kg)</label>
+                    <input type="number" id="sj-berat-akt" value="${defaultBeratMuat}" readonly class="w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-sm font-extrabold text-emerald-800 focus:outline-none" />
+                  </div>
+                </div>
+
+                <div id="sj-berat-formula-info" class="px-3.5 py-2 rounded-xl bg-slate-900 text-slate-200 text-xs">
+                  Rumus Otomatis: <b>${formatNumber(defaultBeratSetelahMuat)} Kg</b> (Setelah Muat) − <b>${formatNumber(defaultBeratMobil)} Kg</b> (Berat Mobil) = <b class="text-amber-400">${formatNumber(defaultBeratMuat)} Kg</b>
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nominal Uang Jalan / UJ (Termasuk BBM) *</label>
-                  <input type="number" id="sj-uang-jalan" value="4500000" min="0" step="100000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <!-- Seksi Harga Ekspedisi / Kg, Tagihan Vendor (PI) & Potongan Uang Jalan (UJ) -->
+              <div class="p-4 rounded-2xl bg-purple-50/50 border border-purple-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-purple-900">Tarif Vendor/Ekspedisi &amp; Potongan Uang Jalan (PI)</span>
+                  <span class="text-[11px] font-semibold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">Tagihan = Berat Muat × Harga Ekspedisi</span>
                 </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Biaya Jasa Ekspedisi / Purchase Invoice (PI) *</label>
-                  <input type="number" id="sj-biaya-vendor" value="5500000" min="0" step="100000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Harga Ekspedisi / Kg (IDR) *</label>
+                    <input type="text" inputmode="numeric" id="sj-harga-ekspedisi" oninput="formatThousandInput(this); calculatePiSisaHutang()" value="${formatNumber(defaultHargaEkspedisi)}" required placeholder="Tarif vendor per Kg" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Total Tagihan Vendor (Otomatis)</label>
+                    <input type="text" id="sj-biaya-vendor" value="${formatNumber(defaultTagihanVendor)}" readonly class="w-full rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 text-sm font-extrabold text-slate-800 focus:outline-none" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Uang Jalan / UJ (IDR) *</label>
+                    <input type="text" inputmode="numeric" id="sj-uang-jalan" oninput="formatThousandInput(this); calculatePiSisaHutang()" value="${formatNumber(defaultUangJalan)}" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-purple-900 uppercase tracking-wider mb-1">Total Sisa Hutang Vendor (Otomatis)</label>
+                    <input type="text" id="sj-sisa-hutang-vendor" value="${formatNumber(defaultSisaHutang)}" readonly class="w-full rounded-xl border border-purple-300 bg-purple-50 px-3.5 py-2.5 text-sm font-extrabold text-purple-900 focus:outline-none" />
+                  </div>
+                </div>
+
+                <div id="sj-pi-formula-info" class="px-3.5 py-2 rounded-xl bg-slate-900 text-slate-200 text-xs">
+                  Tagihan Vendor: <b>${formatNumber(defaultBeratMuat)} Kg</b> × <b>${formatIDR(defaultHargaEkspedisi)}/Kg</b> = <b>${formatIDR(defaultTagihanVendor)}</b> &nbsp;|&nbsp; Dikurangi Uang Jalan <b>${formatIDR(defaultUangJalan)}</b> = <b class="text-amber-400">Total Sisa Hutang ${formatIDR(defaultSisaHutang)}</b>
                 </div>
               </div>
 
@@ -1871,7 +2057,7 @@
           <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
             <div>
               <h3 class="font-bold text-slate-900 text-base">Daftar Surat Jalan (SJ) &amp; Uang Jalan (UJ)</h3>
-              <p class="text-xs text-slate-500">Mendukung pergantian sopir saat pengiriman berlangsung dengan pencatatan Driver Change Log</p>
+              <p class="text-xs text-slate-500">Menampilkan rincian Berat Mobil, Berat Setelah Muat, serta kalkulasi otomatis Berat Muat</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${renderTableToolbar('sj_list', 'Cari kode SJ, sopir, nopol...')}
@@ -1888,7 +2074,7 @@
                   <th class="py-3.5 px-5">Kode SJ / SR</th>
                   <th class="py-3.5 px-5">Ekspedisi &amp; Armada</th>
                   <th class="py-3.5 px-5">Sopir Aktif</th>
-                  <th class="py-3.5 px-5 text-right">Berat Muat</th>
+                  <th class="py-3.5 px-5 text-right">Rincian Timbangan (Kg)</th>
                   <th class="py-3.5 px-5 text-right">Uang Jalan (UJ)</th>
                   <th class="py-3.5 px-5 text-right">Aksi Sopir &amp; Status</th>
                 </tr>
@@ -1912,10 +2098,13 @@
                         Log Ganti Sopir (${sj.riwayat_sopir.length})
                       </button>
                     </td>
-                    <td class="py-3.5 px-5 text-right font-bold text-slate-800 text-xs">${formatNumber(sj.berat_muat_akt)} Kg</td>
+                    <td class="py-3.5 px-5 text-right text-xs">
+                      <p class="font-extrabold text-emerald-700">Berat Muat: ${formatNumber(sj.berat_muat_akt)} Kg</p>
+                      <p class="text-[11px] text-slate-500">Setelah Muat: ${formatNumber(sj.berat_setelah_muat)} − Mobil: ${formatNumber(sj.berat_mobil)}</p>
+                    </td>
                     <td class="py-3.5 px-5 text-right text-xs">
                       <p class="font-extrabold text-slate-900">${formatIDR(sj.uang_jalan)}</p>
-                      <p class="text-[11px] text-slate-400">${sj.uj_id} (Inc. BBM)</p>
+                      <p class="text-[11px] text-slate-400">${sj.uj_id} (Potong PI)</p>
                     </td>
                     <td class="py-3.5 px-5 text-right space-x-1.5">
                       ${sj.status === 'In Transit' ? `
@@ -1989,13 +2178,11 @@
       const sr = state.salesRequests.find(item => item.sr_id === sj.sr_id);
       if (sr) sr.status = 'Completed';
 
-      // Bebaskan status armada & sopir
       const v = state.vehicles.find(item => item.mobil_id === sj.mobil_id);
       if (v) v.status = 'Tersedia';
       const d = state.drivers.find(item => item.sopir_id === sj.sopir_id);
       if (d) d.status = 'Tersedia';
 
-      // Terbitkan Sales Invoice (SI) otomatis berdasarkan TB
       if (sr) {
         const newSiId = `SI-2026-${String(state.salesInvoices.length + 1).padStart(3, '0')}`;
         state.salesInvoices.unshift({
@@ -2011,7 +2198,6 @@
         });
       }
 
-      // Aktifkan Purchase Invoice (PI) agar siap dibayar ke Ekspedisi
       const pi = state.purchaseInvoices.find(item => item.sj_id === sjId);
       if (pi) {
         pi.tb_verified = true;
@@ -2056,14 +2242,14 @@
               <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Referensi Surat Jalan (SJ) *</label>
                 <select id="tb-sj-id" onchange="previewSelisihBarang()" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500">
-                  ${inTransitSjs.map(sj => `<option value="${sj.sj_id}">${sj.sj_id} — Muat ${formatNumber(sj.berat_muat_akt)} Kg (${getExpeditionName(sj.ekspedisi_id)})</option>`).join('')}
+                  ${inTransitSjs.map(sj => `<option value="${sj.sj_id}">${sj.sj_id} — Berat Muat ${formatNumber(sj.berat_muat_akt)} Kg (${getExpeditionName(sj.ekspedisi_id)})</option>`).join('')}
                 </select>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Bongkar Aktual *</label>
-                  <input type="date" id="tb-tgl-bongkar" value="2026-11-20" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input type="date" id="tb-tgl-bongkar" value="2026-11-27" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Berat Bongkar Aktual (Kg) *</label>
@@ -2151,7 +2337,7 @@
     function submitTopUpDeposit(e) {
       e.preventDefault();
       const clientId = document.getElementById('dep-client-id').value;
-      const nominal = parseFloat(document.getElementById('dep-nominal').value);
+      const nominal = parseFormattedNumber(document.getElementById('dep-nominal').value);
       const ref = document.getElementById('dep-ref').value.trim();
 
       const client = state.clients.find(c => c.client_id === clientId);
@@ -2160,7 +2346,7 @@
       client.saldo_deposit += nominal;
       state.depositLogs.unshift({
         id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-        tanggal: '2026-11-19 22:00',
+        tanggal: '2026-11-26 17:27',
         client_id: clientId,
         tipe: 'Top-Up',
         referensi: ref,
@@ -2180,7 +2366,7 @@
         return;
       }
       pi.status = 'Paid';
-      showToast('Purchase Invoice Lunas', `Pembayaran ${pi.pi_id} sebesar ${formatIDR(pi.hutang_ekspedisi)} kepada ${getExpeditionName(pi.ekspedisi_id)} selesai.`, 'success');
+      showToast('Purchase Invoice Lunas', `Pembayaran sisa hutang ${pi.pi_id} sebesar ${formatIDR(pi.hutang_ekspedisi)} kepada ${getExpeditionName(pi.ekspedisi_id)} selesai.`, 'success');
       renderApp();
     }
 
@@ -2190,15 +2376,15 @@
       if (sub === 'pi' && state.currentRole !== 'Client') {
         document.getElementById('page-title').textContent = 'Finance & Billing — Purchase Invoice (PI)';
         const filteredPis = state.purchaseInvoices.filter(pi =>
-          matchesSearch([pi.pi_id, pi.sj_id, getExpeditionName(pi.ekspedisi_id), pi.status])
+          matchesSearch([pi.pi_id, pi.sj_id, pi.uj_id, getExpeditionName(pi.ekspedisi_id), pi.status])
         );
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="font-bold text-slate-900 text-base">Purchase Invoice (PI) — Hutang kepada Ekspedisi</h3>
-                <p class="text-xs text-slate-500">Diterbitkan berdasarkan Surat Jalan (SJ) dan dibayarkan setelah dokumen Terima Barang (TB) terverifikasi</p>
+                <h3 class="font-bold text-slate-900 text-base">Purchase Invoice (PI) — Sisa Hutang kepada Vendor Ekspedisi</h3>
+                <p class="text-xs text-slate-500">Rumus: <b>Tagihan Vendor = Berat Muat × Harga Ekspedisi / Kg</b>, lalu dikurangi <b>Uang Jalan (UJ)</b></p>
               </div>
               ${renderTableToolbar('finance_pi', 'Cari kode PI, ekspedisi...')}
             </div>
@@ -2206,33 +2392,41 @@
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th class="py-3.5 px-6">Kode PI / Ref SJ</th>
-                    <th class="py-3.5 px-6">Vendor Ekspedisi</th>
-                    <th class="py-3.5 px-6">Status TB</th>
-                    <th class="py-3.5 px-6 text-right">Hutang Ekspedisi</th>
-                    <th class="py-3.5 px-6 text-right">Status &amp; Aksi</th>
+                    <th class="py-3.5 px-5">Kode PI / Ref SJ</th>
+                    <th class="py-3.5 px-5">Vendor Ekspedisi</th>
+                    <th class="py-3.5 px-5 text-right">Berat × Harga Ekspedisi</th>
+                    <th class="py-3.5 px-5 text-right">Tagihan Vendor</th>
+                    <th class="py-3.5 px-5 text-right">Potong Uang Jalan</th>
+                    <th class="py-3.5 px-5 text-right">Total Sisa Hutang</th>
+                    <th class="py-3.5 px-5 text-right">Status &amp; Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm">
                   ${filteredPis.length === 0 ? `
-                    <tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">Tidak ada data Purchase Invoice yang sesuai dengan pencarian "${state.searchQuery}".</td></tr>
+                    <tr><td colspan="7" class="py-8 text-center text-xs text-slate-400">Tidak ada data Purchase Invoice yang sesuai dengan pencarian "${state.searchQuery}".</td></tr>
                   ` : filteredPis.map(pi => `
                     <tr class="hover:bg-slate-50/80">
-                      <td class="py-3.5 px-6">
+                      <td class="py-3.5 px-5">
                         <p class="font-extrabold text-purple-700 text-xs">${pi.pi_id}</p>
-                        <p class="text-[11px] text-slate-500">Ref: ${pi.sj_id}</p>
+                        <p class="text-[11px] text-slate-500">Ref: ${pi.sj_id} • ${pi.uj_id || 'UJ'}</p>
                       </td>
-                      <td class="py-3.5 px-6 font-bold text-slate-900">${getExpeditionName(pi.ekspedisi_id)}</td>
-                      <td class="py-3.5 px-6 text-xs">
-                        <span class="px-2 py-0.5 rounded font-bold ${pi.tb_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                      <td class="py-3.5 px-5">
+                        <p class="font-bold text-slate-900 text-xs">${getExpeditionName(pi.ekspedisi_id)}</p>
+                        <span class="text-[10px] px-2 py-0.5 rounded font-bold ${pi.tb_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
                           ${pi.tb_verified ? 'TB Terverifikasi' : 'Menunggu TB'}
                         </span>
                       </td>
-                      <td class="py-3.5 px-6 text-right font-extrabold text-slate-900">${formatIDR(pi.hutang_ekspedisi)}</td>
-                      <td class="py-3.5 px-6 text-right">
+                      <td class="py-3.5 px-5 text-right text-xs">
+                        <p class="font-bold text-slate-800">${formatNumber(pi.berat_muat_akt || 0)} Kg</p>
+                        <p class="text-slate-500">@ ${formatIDR(pi.harga_ekspedisi_per_kg || 0)}/Kg</p>
+                      </td>
+                      <td class="py-3.5 px-5 text-right font-semibold text-slate-700 text-xs">${formatIDR(pi.total_tagihan_vendor)}</td>
+                      <td class="py-3.5 px-5 text-right font-semibold text-amber-700 text-xs">− ${formatIDR(pi.potong_uang_jalan)}</td>
+                      <td class="py-3.5 px-5 text-right font-extrabold text-purple-900 text-xs">${formatIDR(pi.hutang_ekspedisi)}</td>
+                      <td class="py-3.5 px-5 text-right">
                         ${pi.status === 'Ready to Pay (Unpaid)' ? `
                           <button onclick="payPurchaseInvoice('${pi.pi_id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs">
-                            Bayar Sekarang
+                            Bayar Sisa Hutang
                           </button>
                         ` : `
                           <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -2272,7 +2466,7 @@
                     </select>
                   </div>
                   <div class="sm:col-span-3">
-                    <input type="number" id="dep-nominal" placeholder="Nominal Top-Up" min="500000" step="500000" value="15000000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                    <input type="text" inputmode="numeric" id="dep-nominal" oninput="formatThousandInput(this)" placeholder="Nominal Top-Up" value="15.000.000" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
                   </div>
                   <div class="sm:col-span-3">
                     <input type="text" id="dep-ref" placeholder="No. Referensi Transfer" value="Transfer BCA #9941" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
@@ -2338,7 +2532,6 @@
         `;
       }
 
-      // Default: Sales Invoice (SI)
       document.getElementById('page-title').textContent = 'Finance & Billing — Sales Invoice (SI)';
       const visibleInvoices = (state.currentRole === 'Client'
         ? state.salesInvoices.filter(si => si.client_id === state.activeClientId)
@@ -2394,7 +2587,7 @@
     }
 
     // =========================================================================
-    // 9. MODULE 6: MASTER DATA (COMPANY, CABANG, CLIENT, EKSPEDISI, MOBIL, SOPIR, USER)
+    // 9. MODULE 6: MASTER DATA
     // =========================================================================
     function submitCompanyProfile(e) {
       e.preventDefault();
@@ -2439,7 +2632,7 @@
       const pic = document.getElementById('cl-pic').value.trim();
       const telp = document.getElementById('cl-telp').value.trim();
       const alamat = document.getElementById('cl-alamat').value.trim();
-      const depositAwal = parseFloat(document.getElementById('cl-deposit').value) || 0;
+      const depositAwal = parseFormattedNumber(document.getElementById('cl-deposit').value);
       const newId = `CL-${String(state.clients.length + 1).padStart(3, '0')}`;
 
       state.clients.push({
@@ -2455,7 +2648,7 @@
       if (depositAwal > 0) {
         state.depositLogs.unshift({
           id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-          tanggal: '2026-11-19 21:45',
+          tanggal: '2026-11-26 17:27',
           client_id: newId,
           tipe: 'Deposit Awal',
           referensi: `Registrasi ${newId}`,
@@ -2575,7 +2768,6 @@
     function renderMasterDataModule() {
       const sub = state.activeSubMenu || 'company';
 
-      // 1. MASTER COMPANY
       if (sub === 'company') {
         document.getElementById('page-title').textContent = 'Master Data — Master Company';
         const c = state.company;
@@ -2632,7 +2824,6 @@
         `;
       }
 
-      // 4. MASTER CABANG (3 CABANG DARI 1 PERUSAHAAN)
       if (sub === 'cabang') {
         document.getElementById('page-title').textContent = 'Master Data — Master Cabang';
         const filteredBranches = state.branches.filter(b =>
@@ -2663,7 +2854,7 @@
                 <input type="text" id="cab-kepala" placeholder="Kepala Cabang" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div class="sm:col-span-1">
-                <input type="text" id="cab-telp" placeholder="Telepon" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <input type="text" id="cab-telp" placeholder="Telepon" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div class="sm:col-span-2">
                 <button type="submit" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs sm:text-sm">
@@ -2708,7 +2899,6 @@
         `;
       }
 
-      // 2. MASTER CLIENT
       if (sub === 'client') {
         document.getElementById('page-title').textContent = 'Master Data — Master Client';
         const filteredClients = state.clients.filter(c =>
@@ -2741,7 +2931,7 @@
                 <input type="text" id="cl-telp" placeholder="No. Telepon" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div class="sm:col-span-1">
-                <input type="number" id="cl-deposit" placeholder="Deposit" min="0" step="500000" value="10000000" required class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <input type="text" inputmode="numeric" id="cl-deposit" oninput="formatThousandInput(this)" placeholder="Deposit" value="10.000.000" required class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div class="sm:col-span-2">
                 <button type="submit" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs sm:text-sm">
@@ -2787,7 +2977,6 @@
         `;
       }
 
-      // 3. MASTER EKSPEDISI
       if (sub === 'ekspedisi') {
         document.getElementById('page-title').textContent = 'Master Data — Master Ekspedisi';
         const filteredExpeditions = state.expeditions.filter(e =>
@@ -2857,7 +3046,6 @@
         `;
       }
 
-      // 5. MASTER USER (SUPER ADMIN & ADMIN)
       if (sub === 'user') {
         document.getElementById('page-title').textContent = 'Master Data — Master User & Hak Akses';
         const filteredUsers = state.users.filter(u =>
@@ -2953,7 +3141,6 @@
         `;
       }
 
-      // 6. MASTER SOPIR
       if (sub === 'sopir') {
         document.getElementById('page-title').textContent = 'Master Data — Master Sopir';
         const filteredDrivers = state.drivers.filter(d =>
@@ -3021,7 +3208,6 @@
         `;
       }
 
-      // 7. MASTER MOBIL
       document.getElementById('page-title').textContent = 'Master Data — Master Mobil';
       const filteredVehiclesMaster = state.vehicles.filter(v =>
         matchesSearch([v.mobil_id, v.nama_mobil, v.no_mobil, getBranchName(v.cabang_id), v.status])
@@ -3107,6 +3293,9 @@
           break;
         case 'sj':
           main.innerHTML = renderSuratJalanModule();
+          if (state.activeSubMenu === 'create') {
+            calculateSjBeratMuat();
+          }
           break;
         case 'tb':
           main.innerHTML = renderTerimaBarangModule();
@@ -3126,7 +3315,6 @@
       }
     }
 
-    // Boot application on load
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
     });
