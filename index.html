@@ -354,7 +354,6 @@
       ],
 
       // 2. Surat Jalan (SJ) & 3. Uang Jalan (UJ)
-      // Berat Muat = Berat Setelah Muat - Berat Mobil
       suratJalans: [
         {
           sj_id: 'SJ-2026-001',
@@ -418,6 +417,7 @@
           total_tagihan: 14800000,
           potong_deposit: 14800000,
           piutang_client: 0,
+          paid_cash_amount: 0,
           status: 'Paid (via Deposit)'
         },
         {
@@ -429,13 +429,24 @@
           total_tagihan: 18500000,
           potong_deposit: 10000000,
           piutang_client: 8500000,
+          paid_cash_amount: 0,
           status: 'Unpaid (Piutang)'
+        },
+        {
+          si_id: 'SI-2026-099',
+          tb_id: 'TB-2026-099',
+          sr_id: 'SR-2026-099',
+          client_id: 'CL-001',
+          tanggal_invoice: '2026-11-10',
+          total_tagihan: 12000000,
+          potong_deposit: 0,
+          piutang_client: 0,
+          paid_cash_amount: 12000000,
+          status: 'Paid (Transfer Bank)'
         }
       ],
 
       // 6. Purchase Invoice (PI)
-      // Total Tagihan Vendor = Berat Muat x Harga Ekspedisi per Kg
-      // Sisa Hutang Ekspedisi = Total Tagihan Vendor - Potong Uang Jalan
       purchaseInvoices: [
         {
           pi_id: 'PI-2026-001',
@@ -464,6 +475,20 @@
           hutang_ekspedisi: 6250000,
           tb_verified: false,
           status: 'Pending TB'
+        },
+        {
+          pi_id: 'PI-2026-000',
+          sj_id: 'SJ-2026-000',
+          uj_id: 'UJ-2026-000',
+          ekspedisi_id: 'EKS-03',
+          tanggal_pi: '2026-11-14',
+          berat_muat_akt: 20000,
+          harga_ekspedisi_per_kg: 500,
+          total_tagihan_vendor: 10000000,
+          potong_uang_jalan: 2500000,
+          hutang_ekspedisi: 7500000,
+          tb_verified: true,
+          status: 'Paid'
         }
       ],
 
@@ -504,6 +529,24 @@
           referensi: 'SR-2026-001',
           nominal: -14800000,
           saldo_akhir: 45000000
+        },
+        {
+          id: 'DEP-005',
+          tanggal: '2026-11-15 10:00',
+          client_id: 'CL-002',
+          tipe: 'Top-Up',
+          referensi: 'Transfer BCA #4410',
+          nominal: 41175000,
+          saldo_akhir: 41175000
+        },
+        {
+          id: 'DEP-006',
+          tanggal: '2026-11-14 13:30',
+          client_id: 'CL-003',
+          tipe: 'Top-Up',
+          referensi: 'Transfer BNI #2091',
+          nominal: 19500000,
+          saldo_akhir: 19500000
         }
       ]
     };
@@ -547,6 +590,11 @@
       return c ? c.nama_client : clientId;
     }
 
+    function getClientBranch(clientId) {
+      const c = state.clients.find(item => item.client_id === clientId);
+      return c ? c.cabang_id : 'CAB-01';
+    }
+
     function getExpeditionName(ekspId) {
       const e = state.expeditions.find(item => item.ekspedisi_id === ekspId);
       return e ? e.nama_ekspedisi : ekspId;
@@ -570,6 +618,120 @@
 
     function canViewExecutiveDashboard() {
       return state.currentRole === 'Owner' || state.currentRole === 'Super Admin';
+    }
+
+    // =========================================================================
+    // 2A. CASH / BANK INFLOW & OUTFLOW CALCULATOR (FROM AR, AP, & DEPOSIT)
+    // =========================================================================
+    function getCashBankData(branchFilter = 'ALL') {
+      const entries = [];
+
+      // 1. Penerimaan Kas/Bank dari Deposit Client (Top-Up & Deposit Awal)
+      state.depositLogs
+        .filter(l => l.nominal > 0 && (l.tipe === 'Top-Up' || l.tipe === 'Deposit Awal'))
+        .forEach(l => {
+          const cabId = getClientBranch(l.client_id);
+          if (branchFilter === 'ALL' || cabId === branchFilter) {
+            entries.push({
+              id: l.id,
+              tanggal: l.tanggal.split(' ')[0],
+              cabang_id: cabId,
+              jenis: 'Penerimaan Kas/Bank',
+              modul: 'Deposit Client',
+              pihak: getClientName(l.client_id),
+              referensi: `${l.tipe} (${l.referensi})`,
+              nominal: l.nominal
+            });
+          }
+        });
+
+      // 2. Penerimaan Kas/Bank dari Pelunasan Piutang Client (AR / Sales Invoice)
+      state.salesInvoices
+        .filter(si => (si.paid_cash_amount || 0) > 0)
+        .forEach(si => {
+          const cabId = getClientBranch(si.client_id);
+          if (branchFilter === 'ALL' || cabId === branchFilter) {
+            entries.push({
+              id: `CF-AR-${si.si_id}`,
+              tanggal: si.tanggal_invoice,
+              cabang_id: cabId,
+              jenis: 'Penerimaan Kas/Bank',
+              modul: 'Piutang Client (AR)',
+              pihak: getClientName(si.client_id),
+              referensi: `Pelunasan ${si.si_id}`,
+              nominal: si.paid_cash_amount
+            });
+          }
+        });
+
+      // 3. Pembayaran Kas/Bank dari Pencairan Uang Jalan (UJ)
+      state.suratJalans.forEach(sj => {
+        const sr = state.salesRequests.find(s => s.sr_id === sj.sr_id);
+        const cabId = sr ? sr.cabang_id : 'CAB-01';
+        if (branchFilter === 'ALL' || cabId === branchFilter) {
+          entries.push({
+            id: `CF-UJ-${sj.uj_id}`,
+            tanggal: sj.tanggal_muat_akt,
+            cabang_id: cabId,
+            jenis: 'Pembayaran Kas/Bank',
+            modul: 'Uang Jalan (UJ)',
+            pihak: getDriverName(sj.sopir_id),
+            referensi: `${sj.uj_id} (Ref ${sj.sj_id})`,
+            nominal: sj.uang_jalan
+          });
+        }
+      });
+
+      // 4. Pembayaran Kas/Bank dari Pelunasan Hutang Vendor Ekspedisi (AP / Purchase Invoice)
+      state.purchaseInvoices
+        .filter(pi => pi.status === 'Paid')
+        .forEach(pi => {
+          const sj = state.suratJalans.find(s => s.sj_id === pi.sj_id);
+          const sr = sj ? state.salesRequests.find(s => s.sr_id === sj.sr_id) : null;
+          const cabId = sr ? sr.cabang_id : 'CAB-01';
+          if (branchFilter === 'ALL' || cabId === branchFilter) {
+            entries.push({
+              id: `CF-AP-${pi.pi_id}`,
+              tanggal: pi.tanggal_pi,
+              cabang_id: cabId,
+              jenis: 'Pembayaran Kas/Bank',
+              modul: 'Hutang Ekspedisi (AP)',
+              pihak: getExpeditionName(pi.ekspedisi_id),
+              referensi: `Pelunasan ${pi.pi_id} (Ref ${pi.sj_id})`,
+              nominal: pi.hutang_ekspedisi
+            });
+          }
+        });
+
+      const penerimaanDeposit = entries
+        .filter(e => e.jenis === 'Penerimaan Kas/Bank' && e.modul === 'Deposit Client')
+        .reduce((sum, e) => sum + e.nominal, 0);
+
+      const penerimaanAR = entries
+        .filter(e => e.jenis === 'Penerimaan Kas/Bank' && e.modul === 'Piutang Client (AR)')
+        .reduce((sum, e) => sum + e.nominal, 0);
+
+      const pembayaranUJ = entries
+        .filter(e => e.jenis === 'Pembayaran Kas/Bank' && e.modul === 'Uang Jalan (UJ)')
+        .reduce((sum, e) => sum + e.nominal, 0);
+
+      const pembayaranAP = entries
+        .filter(e => e.jenis === 'Pembayaran Kas/Bank' && e.modul === 'Hutang Ekspedisi (AP)')
+        .reduce((sum, e) => sum + e.nominal, 0);
+
+      const totalPenerimaan = penerimaanDeposit + penerimaanAR;
+      const totalPembayaran = pembayaranUJ + pembayaranAP;
+
+      return {
+        entries,
+        penerimaanDeposit,
+        penerimaanAR,
+        totalPenerimaan,
+        pembayaranUJ,
+        pembayaranAP,
+        totalPembayaran,
+        netCashFlow: totalPenerimaan - totalPembayaran
+      };
     }
 
     function showToast(title, message, type = 'success') {
@@ -677,12 +839,33 @@
       }
 
       let rows = [];
-      let fileName = `LogiTrack_${exportKey}_2026-11-26.xlsx`;
+      let fileName = `LogiTrack_${exportKey}_2026-11-27.xlsx`;
       let sheetName = 'Data';
       const p = state.dashboardPeriod;
       const bFilter = state.dashboardBranchFilter;
 
-      if (exportKey === 'dashboard_armada') {
+      if (exportKey === 'dashboard_kas_bank') {
+        if (!canViewExecutiveDashboard()) {
+          showToast('Akses Ditolak', 'Laporan Kas/Bank hanya dapat diunduh oleh Owner dan Super Admin.', 'error');
+          return;
+        }
+        sheetName = 'Arus_Kas_Bank';
+        fileName = `Laporan_Penerimaan_Pembayaran_Kas_Bank_${bFilter}.xlsx`;
+        const cb = getCashBankData(bFilter);
+        rows = cb.entries
+          .filter(e => matchesSearch([e.id, e.tanggal, e.jenis, e.modul, e.pihak, e.referensi, getBranchName(e.cabang_id)]))
+          .map(e => ({
+            'ID Transaksi': e.id,
+            'Tanggal': e.tanggal,
+            'Cabang': getBranchName(e.cabang_id),
+            'Jenis Arus Kas/Bank': e.jenis,
+            'Sumber Modul': e.modul,
+            'Pihak Terkait': e.pihak,
+            'Referensi Dokumen': e.referensi,
+            'Penerimaan Kas/Bank (IDR)': e.jenis === 'Penerimaan Kas/Bank' ? e.nominal : 0,
+            'Pembayaran Kas/Bank (IDR)': e.jenis === 'Pembayaran Kas/Bank' ? e.nominal : 0
+          }));
+      } else if (exportKey === 'dashboard_armada') {
         sheetName = `Monitoring_Mobil_${p}`;
         fileName = `Laporan_Monitoring_Mobil_${p}.xlsx`;
         const vehicles = (bFilter === 'ALL' ? state.vehicles : state.vehicles.filter(v => v.cabang_id === bFilter))
@@ -915,7 +1098,7 @@
         badge: 'Owner / SA',
         roles: ['Owner', 'Super Admin', 'Admin', 'Client'],
         subItems: [
-          { id: 'overview', label: 'Overview & KPI' },
+          { id: 'overview', label: 'Overview, Kas/Bank & KPI' },
           { id: 'armada', label: 'Monitoring Mobil' },
           { id: 'keuangan-owner', label: 'Deposit, Piutang & Hutang' }
         ]
@@ -1117,7 +1300,7 @@
             `;
           }).join('')}
         </div>
-        <span class="text-[11px] text-slate-400 hidden sm:inline">LogiTrack ERP v1.3</span>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">LogiTrack ERP v1.4</span>
       `;
     }
 
@@ -1144,7 +1327,7 @@
             </div>
             <h2 class="text-xl font-extrabold text-slate-900">Akses Ditolak untuk Role ${state.currentRole}</h2>
             <p class="text-sm text-slate-600 leading-relaxed">
-              Sesuai aturan hak akses <b>Master User (RBAC)</b>, role <b>Admin</b> hanya memiliki akses operasional dan tidak dapat melihat halaman <b>Executive Report Dashboard</b>.
+              Sesuai aturan hak akses <b>Master User (RBAC)</b>, role <b>Admin</b> maupun <b>Client</b> tidak dapat melihat halaman <b>Executive Report Dashboard</b> maupun informasi <b>Penerimaan &amp; Pembayaran Kas/Bank</b>.
               Halaman ini hanya dapat diakses oleh <b>Owner</b> dan <b>Super Admin</b>.
             </p>
             <div class="pt-2 flex flex-wrap items-center justify-center gap-2">
@@ -1181,10 +1364,16 @@
         .filter(pi => pi.status !== 'Paid')
         .reduce((sum, pi) => sum + pi.hutang_ekspedisi, 0);
 
+      // Agregasi Penerimaan & Pembayaran Kas/Bank dari AP, AR, dan Deposit
+      const cb = getCashBankData(bFilter);
+      const filteredCashEntries = cb.entries.filter(e =>
+        matchesSearch([e.id, e.tanggal, e.jenis, e.modul, e.pihak, e.referensi, getBranchName(e.cabang_id)])
+      );
+
       return `
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div>
-            <span class="text-xs font-bold text-amber-600 uppercase tracking-wider">Konsolidasi Laporan 3 Cabang &amp; Periode</span>
+            <span class="text-xs font-bold text-amber-600 uppercase tracking-wider">Konsolidasi Laporan 3 Cabang &amp; Periode (Eksklusif ${state.currentRole})</span>
             <p class="text-xs text-slate-500">Menampilkan laporan <b>${getBranchName(bFilter)}</b> • Periode <b>${p}</b></p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
@@ -1211,6 +1400,7 @@
           </div>
         </div>
 
+        <!-- Baris 1 KPI: Operasional & Saldo Posisi (AR, AP, Deposit) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
             <span class="text-xs font-bold text-slate-400 uppercase">Pengiriman (${p})</span>
@@ -1234,42 +1424,175 @@
           </div>
         </div>
 
+        <!-- Baris 2 KPI: Informasi Penerimaan Kas/Bank & Pembayaran Kas/Bank (Dari AP, AR, & Deposit) -->
+        <div class="bg-slate-900 text-white p-6 rounded-2xl border border-slate-800 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Ringkasan Arus Kas / Bank • Hak Akses Eksklusif (${state.currentRole})</span>
+              <h3 class="text-base font-extrabold text-white">Penerimaan Kas/Bank &amp; Pembayaran Kas/Bank (Sumber: AP, AR, &amp; Deposit)</h3>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-amber-300 border border-slate-700">
+              Filter: ${getBranchName(bFilter)}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Card Penerimaan Kas/Bank -->
+            <div class="p-4 rounded-xl bg-slate-800/80 border border-emerald-500/30 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-emerald-400">Penerimaan Kas / Bank (Inflow)</span>
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Deposit + AR</span>
+              </div>
+              <p class="text-2xl font-extrabold text-emerald-400">${formatIDR(cb.totalPenerimaan)}</p>
+              <div class="pt-2 border-t border-slate-700/80 text-xs text-slate-300 space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Setoran Deposit Client:</span>
+                  <span class="font-bold text-white">${formatIDR(cb.penerimaanDeposit)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Pelunasan Piutang (AR / SI):</span>
+                  <span class="font-bold text-white">${formatIDR(cb.penerimaanAR)}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Pembayaran Kas/Bank -->
+            <div class="p-4 rounded-xl bg-slate-800/80 border border-rose-500/30 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-rose-400">Pembayaran Kas / Bank (Outflow)</span>
+                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">UJ + AP</span>
+              </div>
+              <p class="text-2xl font-extrabold text-rose-400">${formatIDR(cb.totalPembayaran)}</p>
+              <div class="pt-2 border-t border-slate-700/80 text-xs text-slate-300 space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Pencairan Uang Jalan (UJ):</span>
+                  <span class="font-bold text-white">${formatIDR(cb.pembayaranUJ)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Pelunasan Hutang Vendor (AP / PI):</span>
+                  <span class="font-bold text-white">${formatIDR(cb.pembayaranAP)}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Selisih Bersih Arus Kas/Bank -->
+            <div class="p-4 rounded-xl bg-slate-800/80 border border-amber-500/30 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-amber-400">Selisih Bersih Kas / Bank</span>
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">Net Cash Flow</span>
+              </div>
+              <p class="text-2xl font-extrabold ${cb.netCashFlow >= 0 ? 'text-amber-400' : 'text-rose-400'}">${formatIDR(cb.netCashFlow)}</p>
+              <div class="pt-2 border-t border-slate-700/80 text-xs text-slate-300 space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Total Transaksi Kas/Bank:</span>
+                  <span class="font-bold text-white">${cb.entries.length} Transaksi</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">• Status Likuiditas:</span>
+                  <span class="font-bold ${cb.netCashFlow >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${cb.netCashFlow >= 0 ? 'Surplus Kas/Bank' : 'Defisit Kas/Bank'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris 3: Grafik Visual (Armada & Arus Kas/Bank) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-            <h3 class="font-bold text-slate-900 text-base">Performa Pengiriman &amp; Tonase per Mobil (${p})</h3>
-            <p class="text-xs text-slate-500 mb-4">Perbandingan jumlah trip dan tonase muatan antar armada (${getBranchName(bFilter)})</p>
+          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="font-bold text-slate-900 text-base">Grafik Penerimaan vs Pembayaran Kas/Bank</h3>
+            <p class="text-xs text-slate-500 mb-4">Komposisi kas masuk (Deposit &amp; AR) dan kas keluar (UJ &amp; AP)</p>
+            <div class="h-64">
+              <canvas id="chart-cashflow-bar"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="font-bold text-slate-900 text-base">Performa Armada (${p})</h3>
+            <p class="text-xs text-slate-500 mb-4">Trip &amp; tonase per mobil (${getBranchName(bFilter)})</p>
             <div class="h-64">
               <canvas id="chart-fleet-bar"></canvas>
             </div>
           </div>
 
-          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="lg:col-span-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
             <h3 class="font-bold text-slate-900 text-base">Proporsi Status Armada</h3>
-            <p class="text-xs text-slate-500 mb-4">Distribusi status kendaraan (${getBranchName(bFilter)})</p>
+            <p class="text-xs text-slate-500 mb-4">Distribusi status kendaraan</p>
             <div class="h-64 flex items-center justify-center">
               <canvas id="chart-status-pie"></canvas>
             </div>
           </div>
         </div>
 
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-extrabold text-slate-900">Filter Pencarian &amp; Ekspor Laporan Excel (.xlsx)</p>
-            <p class="text-[11px] text-slate-500">Cari armada atau Client pada tabel di bawah, lalu unduh laporan dalam format .xlsx</p>
+        <!-- Baris 4: Tabel Rincian Mutasi Penerimaan & Pembayaran Kas/Bank (AP, AR, Deposit) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Rincian Transaksi Penerimaan &amp; Pembayaran Kas/Bank (AP, AR, &amp; Deposit)</h3>
+              <p class="text-xs text-slate-500">Hanya dapat dilihat oleh <b>Owner</b> dan <b>Super Admin</b> • Terhubung otomatis dengan transaksi modul Finance &amp; Operasional</p>
+            </div>
+            ${renderTableToolbar('dashboard_kas_bank', 'Cari transaksi kas/bank, modul, pihak...')}
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            ${renderTableToolbar('dashboard_armada', 'Cari mobil / client...')}
-            <button type="button" onclick="exportTableToXlsx('dashboard_client')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold text-xs shadow-xs">
-              <span>Export Client .xlsx</span>
-            </button>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 font-bold uppercase text-slate-500">
+                  <th class="py-3.5 px-5">Tanggal &amp; Cabang</th>
+                  <th class="py-3.5 px-5">Jenis Arus Kas/Bank</th>
+                  <th class="py-3.5 px-5">Sumber Transaksi</th>
+                  <th class="py-3.5 px-5">Pihak &amp; Referensi Dokumen</th>
+                  <th class="py-3.5 px-5 text-right">Penerimaan (IDR)</th>
+                  <th class="py-3.5 px-5 text-right">Pembayaran (IDR)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filteredCashEntries.length === 0 ? `
+                  <tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada transaksi Kas/Bank yang sesuai dengan filter atau pencarian "${state.searchQuery}".</td></tr>
+                ` : filteredCashEntries.map(e => `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="py-3.5 px-5">
+                      <p class="font-mono font-semibold text-slate-700">${e.tanggal}</p>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">${e.cabang_id}</span>
+                    </td>
+                    <td class="py-3.5 px-5">
+                      <span class="px-2.5 py-0.5 rounded-full font-extrabold ${
+                        e.jenis === 'Penerimaan Kas/Bank'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }">${e.jenis}</span>
+                    </td>
+                    <td class="py-3.5 px-5 font-bold text-slate-800">${e.modul}</td>
+                    <td class="py-3.5 px-5">
+                      <p class="font-bold text-slate-900">${e.pihak}</p>
+                      <p class="text-[11px] text-slate-500">${e.referensi}</p>
+                    </td>
+                    <td class="py-3.5 px-5 text-right font-extrabold text-emerald-700">
+                      ${e.jenis === 'Penerimaan Kas/Bank' ? formatIDR(e.nominal) : '—'}
+                    </td>
+                    <td class="py-3.5 px-5 text-right font-extrabold text-rose-600">
+                      ${e.jenis === 'Pembayaran Kas/Bank' ? formatIDR(e.nominal) : '—'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="bg-slate-900 text-white font-extrabold">
+                  <td colspan="4" class="py-3.5 px-5 text-right uppercase tracking-wider text-[11px] text-amber-400">Total Penerimaan &amp; Pembayaran Kas/Bank (${getBranchName(bFilter)})</td>
+                  <td class="py-3.5 px-5 text-right text-emerald-400">${formatIDR(cb.totalPenerimaan)}</td>
+                  <td class="py-3.5 px-5 text-right text-rose-400">${formatIDR(cb.totalPembayaran)}</td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
 
+        <!-- Baris 5: Tabel Monitoring Armada & Sisa Deposit / Piutang Client -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
               <h3 class="font-bold text-slate-900 text-sm">1. Laporan Monitoring Mobil (${p})</h3>
-              <span class="text-[11px] font-semibold text-slate-400">Armada</span>
+              <button type="button" onclick="exportTableToXlsx('dashboard_armada')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
+                Download .xlsx
+              </button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
@@ -1305,9 +1628,11 @@
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
               <h3 class="font-bold text-slate-900 text-sm">2. Sisa Deposit &amp; Piutang per Client</h3>
-              <span class="text-[11px] font-semibold text-slate-400">Keuangan Client</span>
+              <button type="button" onclick="exportTableToXlsx('dashboard_client')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
+                Download .xlsx
+              </button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
@@ -1351,60 +1676,98 @@
       const filteredVehicles = bFilter === 'ALL'
         ? state.vehicles
         : state.vehicles.filter(v => v.cabang_id === bFilter);
+      const cb = getCashBankData(bFilter);
 
       Object.values(chartInstances).forEach(ch => ch && ch.destroy());
       chartInstances = {};
 
+      const cashCanvas = document.getElementById('chart-cashflow-bar');
       const barCanvas = document.getElementById('chart-fleet-bar');
       const pieCanvas = document.getElementById('chart-status-pie');
-      if (!barCanvas || !pieCanvas || typeof Chart === 'undefined') return;
+      if (typeof Chart === 'undefined') return;
 
-      chartInstances.bar = new Chart(barCanvas, {
-        type: 'bar',
-        data: {
-          labels: filteredVehicles.map(v => v.no_mobil),
-          datasets: [
-            {
-              label: `Jumlah Trip (${p})`,
-              data: filteredVehicles.map(v => v.trips[p]),
-              backgroundColor: '#0f172a',
-              borderRadius: 6
+      if (cashCanvas) {
+        chartInstances.cash = new Chart(cashCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['Penerimaan Kas/Bank', 'Pembayaran Kas/Bank'],
+            datasets: [
+              {
+                label: 'Deposit Client / Uang Jalan',
+                data: [cb.penerimaanDeposit, cb.pembayaranUJ],
+                backgroundColor: ['#10b981', '#f59e0b'],
+                borderRadius: 6
+              },
+              {
+                label: 'Pelunasan AR (SI) / Pelunasan AP (PI)',
+                data: [cb.penerimaanAR, cb.pembayaranAP],
+                backgroundColor: ['#0284c7', '#e11d48'],
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true }
             },
-            {
-              label: `Tonase Kiriman (${p})`,
-              data: filteredVehicles.map(v => v.tonase[p]),
-              backgroundColor: '#f59e0b',
-              borderRadius: 6
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } }
-        }
-      });
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
 
-      const tersedia = filteredVehicles.filter(v => v.status === 'Tersedia').length;
-      const bertugas = filteredVehicles.filter(v => v.status === 'Sedang Bertugas').length;
-      const maint = filteredVehicles.filter(v => v.status === 'Maintenance').length;
+      if (barCanvas) {
+        chartInstances.bar = new Chart(barCanvas, {
+          type: 'bar',
+          data: {
+            labels: filteredVehicles.map(v => v.no_mobil),
+            datasets: [
+              {
+                label: `Trip (${p})`,
+                data: filteredVehicles.map(v => v.trips[p]),
+                backgroundColor: '#0f172a',
+                borderRadius: 6
+              },
+              {
+                label: `Tonase (${p})`,
+                data: filteredVehicles.map(v => v.tonase[p]),
+                backgroundColor: '#f59e0b',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
 
-      chartInstances.pie = new Chart(pieCanvas, {
-        type: 'doughnut',
-        data: {
-          labels: ['Tersedia', 'Sedang Bertugas', 'Maintenance'],
-          datasets: [{
-            data: [tersedia, bertugas, maint],
-            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
-            borderWidth: 0
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } }
-        }
-      });
+      if (pieCanvas) {
+        const tersedia = filteredVehicles.filter(v => v.status === 'Tersedia').length;
+        const bertugas = filteredVehicles.filter(v => v.status === 'Sedang Bertugas').length;
+        const maint = filteredVehicles.filter(v => v.status === 'Maintenance').length;
+
+        chartInstances.pie = new Chart(pieCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: ['Tersedia', 'Sedang Bertugas', 'Maintenance'],
+            datasets: [{
+              data: [tersedia, bertugas, maint],
+              backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
     }
 
     // =========================================================================
@@ -1477,7 +1840,7 @@
 
       state.depositLogs.unshift({
         id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-        tanggal: '2026-11-26 17:27',
+        tanggal: '2026-11-27 09:46',
         client_id: clientId,
         tipe: 'Pemotongan SR',
         referensi: newSrId,
@@ -1534,7 +1897,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Muat *</label>
-                  <input type="date" id="sr-tanggal" value="2026-11-27" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input type="date" id="sr-tanggal" value="2026-11-28" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Berat Muat (Kg) *</label>
@@ -1671,9 +2034,7 @@
           : `<span class="text-rose-400 font-bold">Peringatan: Berat Setelah Muat harus lebih besar daripada Berat Mobil!</span>`;
       }
 
-      // Perbarui juga kalkulasi tagihan & sisa hutang vendor setiap kali berat muat berubah
       calculatePiSisaHutang();
-
       return beratMuat;
     }
 
@@ -1809,7 +2170,7 @@
 
       showToast(
         `Surat Jalan ${newSjId} & ${newPiId} Terbit`,
-        `Tagihan Vendor ${formatIDR(tagihanVendor)} (${formatNumber(beratAkt)} Kg × ${formatIDR(hargaEkspedisi)}) − Uang Jalan ${formatIDR(uangJalan)} = Sisa Hutang ${formatIDR(sisaHutangVendor)}.`,
+        `Tagihan Vendor ${formatIDR(tagihanVendor)} − Uang Jalan ${formatIDR(uangJalan)} (tercatat ke Pembayaran Kas/Bank) = Sisa Hutang ${formatIDR(sisaHutangVendor)}.`,
         'success'
       );
       navigateTo('sj', 'list');
@@ -1860,7 +2221,7 @@
       sj.riwayat_sopir.unshift({
         old_sopir: oldDriverLabel,
         new_sopir: newDriverLabel,
-        timestamp: '2026-11-26 17:27 WIB',
+        timestamp: '2026-11-27 09:46 WIB',
         reason: reason,
         updated_by: state.currentRole
       });
@@ -2194,6 +2555,7 @@
           total_tagihan: sr.nominal_est,
           potong_deposit: sr.nominal_est,
           piutang_client: 0,
+          paid_cash_amount: 0,
           status: 'Paid (via Deposit)'
         });
       }
@@ -2249,7 +2611,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tanggal Bongkar Aktual *</label>
-                  <input type="date" id="tb-tgl-bongkar" value="2026-11-27" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <input type="date" id="tb-tgl-bongkar" value="2026-11-28" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Berat Bongkar Aktual (Kg) *</label>
@@ -2346,7 +2708,7 @@
       client.saldo_deposit += nominal;
       state.depositLogs.unshift({
         id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-        tanggal: '2026-11-26 17:27',
+        tanggal: '2026-11-27 09:46',
         client_id: clientId,
         tipe: 'Top-Up',
         referensi: ref,
@@ -2354,7 +2716,24 @@
         saldo_akhir: client.saldo_deposit
       });
 
-      showToast('Top-Up Deposit Berhasil', `Saldo ${client.nama_client} bertambah ${formatIDR(nominal)}.`, 'success');
+      showToast('Top-Up Deposit Berhasil', `Saldo ${client.nama_client} bertambah ${formatIDR(nominal)} dan tercatat pada Penerimaan Kas/Bank.`, 'success');
+      renderApp();
+    }
+
+    function receiveSalesInvoicePayment(siId) {
+      const si = state.salesInvoices.find(item => item.si_id === siId);
+      if (!si || si.piutang_client <= 0) return;
+
+      const paidAmount = si.piutang_client;
+      si.paid_cash_amount = (si.paid_cash_amount || 0) + paidAmount;
+      si.piutang_client = 0;
+      si.status = 'Paid (Transfer Bank)';
+
+      showToast(
+        'Pelunasan Piutang (AR) Diterima',
+        `Pembayaran ${si.si_id} sebesar ${formatIDR(paidAmount)} dari ${getClientName(si.client_id)} berhasil diterima dan tercatat pada Penerimaan Kas/Bank.`,
+        'success'
+      );
       renderApp();
     }
 
@@ -2366,7 +2745,7 @@
         return;
       }
       pi.status = 'Paid';
-      showToast('Purchase Invoice Lunas', `Pembayaran sisa hutang ${pi.pi_id} sebesar ${formatIDR(pi.hutang_ekspedisi)} kepada ${getExpeditionName(pi.ekspedisi_id)} selesai.`, 'success');
+      showToast('Purchase Invoice Lunas', `Pembayaran sisa hutang ${pi.pi_id} sebesar ${formatIDR(pi.hutang_ekspedisi)} kepada ${getExpeditionName(pi.ekspedisi_id)} selesai dan tercatat pada Pembayaran Kas/Bank.`, 'success');
       renderApp();
     }
 
@@ -2542,8 +2921,8 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="font-bold text-slate-900 text-base">Sales Invoice (SI) — Penagihan &amp; Piutang Client</h3>
-              <p class="text-xs text-slate-500">Diterbitkan berdasarkan dokumen Terima Barang (TB) dengan rekonsiliasi saldo deposit Client</p>
+              <h3 class="font-bold text-slate-900 text-base">Sales Invoice (SI) — Penagihan &amp; Piutang Client (AR)</h3>
+              <p class="text-xs text-slate-500">Pelunasan piutang (AR) oleh Client akan otomatis tercatat sebagai Penerimaan Kas/Bank</p>
             </div>
             ${renderTableToolbar('finance_si', 'Cari kode SI, client, status...')}
           </div>
@@ -2556,7 +2935,7 @@
                   <th class="py-3.5 px-6 text-right">Total Tagihan</th>
                   <th class="py-3.5 px-6 text-right">Potong Deposit</th>
                   <th class="py-3.5 px-6 text-right">Piutang Client (AR)</th>
-                  <th class="py-3.5 px-6 text-right">Status</th>
+                  <th class="py-3.5 px-6 text-right">Status &amp; Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-sm">
@@ -2573,9 +2952,15 @@
                     <td class="py-3.5 px-6 text-right font-semibold text-emerald-700 text-xs">${formatIDR(si.potong_deposit)}</td>
                     <td class="py-3.5 px-6 text-right font-extrabold text-xs ${si.piutang_client > 0 ? 'text-rose-600' : 'text-slate-600'}">${formatIDR(si.piutang_client)}</td>
                     <td class="py-3.5 px-6 text-right">
-                      <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
-                        si.piutang_client > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
-                      }">${si.status}</span>
+                      ${si.piutang_client > 0 && state.currentRole !== 'Client' ? `
+                        <button onclick="receiveSalesInvoicePayment('${si.si_id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
+                          Terima Pelunasan AR
+                        </button>
+                      ` : `
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                          si.piutang_client > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                        }">${si.status}</span>
+                      `}
                     </td>
                   </tr>
                 `).join('')}
@@ -2648,7 +3033,7 @@
       if (depositAwal > 0) {
         state.depositLogs.unshift({
           id: `DEP-${String(state.depositLogs.length + 1).padStart(3, '0')}`,
-          tanggal: '2026-11-26 17:27',
+          tanggal: '2026-11-27 09:46',
           client_id: newId,
           tipe: 'Deposit Awal',
           referensi: `Registrasi ${newId}`,
@@ -3058,7 +3443,7 @@
               <div>
                 <h3 class="font-bold text-slate-900 text-base">Master User &amp; Manajemen Role</h3>
                 <p class="text-xs text-slate-500">
-                  Pengaturan akses aplikasi: <b>Super Admin</b> (Full Akses termasuk Executive Dashboard) dan <b>Admin</b> (Operasional cabang, tanpa akses Executive Dashboard).
+                  Pengaturan akses aplikasi: <b>Super Admin</b> (Full Akses termasuk Executive Dashboard &amp; Kas/Bank) dan <b>Admin</b> (Operasional cabang, tanpa akses Executive Dashboard).
                 </p>
               </div>
               ${renderTableToolbar('master_user', 'Cari nama user, email, role...')}
@@ -3109,8 +3494,8 @@
                         ? 'bg-amber-100 text-amber-900 border border-amber-300'
                         : 'bg-sky-100 text-sky-800';
                     const roleDesc = u.role === 'Admin'
-                      ? 'Operasional (Tidak bisa lihat Executive Dashboard)'
-                      : 'Full Akses + Executive Dashboard';
+                      ? 'Operasional (Tidak bisa lihat Executive Dashboard & Kas/Bank)'
+                      : 'Full Akses + Executive Dashboard & Kas/Bank';
 
                     return `
                       <tr class="hover:bg-slate-50/80">
